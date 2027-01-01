@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0b0d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EGO Tracker" />
+  <link id="pwa-manifest-link" rel="manifest" href="manifest.json" />
+  <title>EGO // Road to Pro — Modular MW4 Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0a0b0d',
+            charcoal: '#111317',
+            panel: '#171a20',
+            borderhud: '#232730',
+            borderhover: '#333a47',
+            hudtext: '#eef1f4',
+            hudmuted: '#88919e',
+            gold: '#d4af37',
+            goldmuted: '#c8a23e',
+            win: '#4ade80',
+            loss: '#f87171',
+            olive: '#7d8c6d',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg-obsidian: #0a0b0d;
+      --bg-charcoal: #111317;
+      --bg-panel: #171a20;
+      --border-hud: #232730;
+      --text-primary: #eef1f4;
+      --text-muted: #88919e;
+      --accent-gold: #d4af37;
+      --accent-win: #4ade80;
+      --accent-loss: #f87171;
+    }
+
+    body {
+      background-color: var(--bg-obsidian);
+      color: var(--text-primary);
+      font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle tactical grid */
+    .tactical-grid {
+      background-image: linear-gradient(to right, rgba(35, 39, 48, 0.25) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(35, 39, 48, 0.25) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    /* Custom minimal scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a0b0d;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #232730;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #c8a23e;
+    }
+
+    /* Minimal custom checkbox */
+    .tactical-check {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border: 1px solid #3c4452;
+      background: #0a0b0d;
+      border-radius: 2px;
+      display: inline-grid;
+      place-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+    .tactical-check:checked {
+      background: #d4af37;
+      border-color: #d4af37;
+    }
+    .tactical-check:checked::before {
+      content: '';
+      width: 7px;
+      height: 4px;
+      border-left: 2px solid #0a0b0d;
+      border-bottom: 2px solid #0a0b0d;
+      transform: rotate(-45deg) translate(0.5px, -0.5px);
+    }
+
+    /* Drag feedback */
+    .module-dragging {
+      opacity: 0.45;
+      outline: 1px dashed #d4af37;
+    }
+    .module-drag-over {
+      box-shadow: 0 0 0 1px #d4af37, 0 0 20px rgba(212, 175, 55, 0.12);
+    }
+    .header-drop-active {
+      border-color: #d4af37 !important;
+      background-color: rgba(212, 175, 55, 0.08) !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen tactical-grid selection:bg-gold/25 selection:text-gold">
+
+  <!-- Embedded State Slot for Standalone HTML Snapshots -->
+  <script id="embedded-state" type="application/json">null</script>
+
+  <!-- App Root -->
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Tactical Command Bar -->
+    <header
+      id="topHeader"
+      class="sticky top-0 z-40 border-b border-borderhud bg-obsidian/92 backdrop-blur-md transition-colors"
+    >
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <!-- Brand / Editable Callsign -->
+        <div class="flex items-center gap-3 min-w-0">
+          <span
+            id="statusDot"
+            class="h-2 w-2 rounded-full bg-win shadow-[0_0_8px_rgba(74,222,128,0.65)] shrink-0"
+            title="Local sync active"
+          ></span>
+          <div class="flex items-center gap-2 min-w-0">
+            <button
+              id="editProfileBtn"
+              class="truncate font-mono text-xs sm:text-sm font-semibold tracking-widest text-hudtext hover:text-gold transition-colors"
+              title="Click to edit callsign & target"
+            >
+              <span id="profileCallsign">EGO</span>
+              <span class="text-hudmuted font-normal"> // </span>
+              <span id="profileSubtitle" class="text-gold">ROAD TO PRO</span>
+            </button>
+            <span
+              id="profileTargetBadge"
+              class="hidden md:inline-flex items-center rounded border border-borderhud bg-panel px-2 py-0.5 font-mono text-[10px] text-hudmuted"
+            >
+              TARGET: 10,000 SR
+            </span>
+          </div>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <!-- Linked File Indicator / Quick Save -->
+          <button
+            id="quickSaveBtn"
+            class="hidden items-center gap-1.5 rounded border border-gold/40 bg-gold/10 px-2.5 py-1.5 font-mono text-[11px] font-medium text-gold hover:bg-gold/20 transition-colors"
+            title="Save directly to linked file (Ctrl+S)"
+          >
+            <span>●</span>
+            <span id="linkedFileNameLabel">Save File</span>
+          </button>
+
+          <!-- Edit Layout Mode Toggle -->
+          <button
+            id="toggleEditModeBtn"
+            class="inline-flex items-center gap-1.5 rounded border border-borderhud bg-panel px-3 py-1.5 font-mono text-[11px] font-medium text-hudmuted hover:border-borderhover hover:text-hudtext transition-all"
+            title="Toggle Edit Layout Mode"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            </svg>
+            <span id="editModeLabel">View Mode</span>
+          </button>
+
+          <!-- + Add Module -->
+          <button
+            id="openAddModuleBtn"
+            class="inline-flex items-center gap-1 rounded border border-gold/50 bg-gold/10 px-3 py-1.5 font-mono text-[11px] font-semibold text-gold hover:border-gold hover:bg-gold hover:text-obsidian transition-all"
+          >
+            <span>+</span>
+            <span>Add Module</span>
+          </button>
+
+          <!-- Data / File Drawer Toggle -->
+          <button
+            id="openDataDrawerBtn"
+            class="inline-flex items-center gap-1.5 rounded border border-borderhud bg-panel px-3 py-1.5 font-mono text-[11px] font-medium text-hudtext hover:border-gold/50 transition-colors"
+            title="Save, Load & Settings"
+          >
+            <svg class="w-3.5 h-3.5 text-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            <span class="hidden sm:inline">Save / Data</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dynamic Tabs Bar -->
+      <div class="border-t border-borderhud/70 bg-charcoal/80">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 overflow-x-auto">
+          <div id="tabsContainer" class="flex items-center gap-1 py-1.5 min-w-max">
+            <!-- Populated by DashboardLayout -->
+          </div>
+          <div class="flex items-center gap-2 py-1.5 shrink-0">
+            <button
+              id="addTabBtn"
+              class="rounded border border-dashed border-borderhud px-2.5 py-1 font-mono text-[11px] text-hudmuted hover:border-gold/60 hover:text-gold transition-colors"
+              title="Add new tab"
+            >
+              + Tab
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Modular Canvas -->
+    <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <!-- Edit Mode Subtle Banner -->
+      <div
+        id="editModeBanner"
+        class="mb-5 hidden items-center justify-between gap-3 rounded border border-gold/30 bg-gold/5 px-4 py-2.5 font-mono text-xs text-gold"
+      >
+        <div class="flex items-center gap-2">
+          <span class="h-1.5 w-1.5 rounded-full bg-gold"></span>
+          <span>EDIT LAYOUT MODE — Drag modules to reorder, adjust column spans, rename, duplicate, or delete.</span>
+        </div>
+        <button
+          id="exitEditModeBannerBtn"
+          class="rounded border border-gold/40 px-2.5 py-1 text-[10px] hover:bg-gold hover:text-obsidian transition-colors"
+        >
+          Done
+        </button>
+      </div>
+
+      <!-- Modular 4-Column Responsive Grid -->
+      <div
+        id="modulesGrid"
+        class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4 items-start"
+      >
+        <!-- Modules injected here -->
+      </div>
+    </main>
+
+    <!-- Minimal Footer -->
+    <footer class="mt-auto border-t border-borderhud bg-obsidian/90 py-4">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 font-mono text-[11px] text-hudmuted sm:px-6">
+        <div class="flex items-center gap-3">
+          <span>MW4 COMPETITIVE TRACKER // 100% MODULAR</span>
+          <span id="saveStatusText" class="text-win">● Auto-saved</span>
+        </div>
+        <div class="flex items-center gap-4">
+          <span>Drop a <code class="text-hudtext">.json</code> file on the header to restore</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Hidden File Input for JSON Import -->
+  <input id="jsonFileInput" type="file" accept=".json,application/json" class="hidden" />
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal: Add Module Picker -->
+  <div
+    id="addModuleModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-obsidian/80 p-4 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="w-full max-w-2xl rounded border border-borderhud bg-panel p-5 shadow-2xl sm:p-6">
+      <div class="mb-4 flex items-center justify-between border-b border-borderhud pb-3">
+        <div>
+          <h3 class="font-mono text-xs font-semibold uppercase tracking-widest text-gold">
+            // Add Module to "<span id="addModuleTabName">Overview</span>"
+          </h3>
+          <p class="mt-0.5 text-xs text-hudmuted">Choose a preset tactical widget to insert into the grid.</p>
+        </div>
+        <button data-close-modal="addModuleModal" class="font-mono text-sm text-hudmuted hover:text-hudtext">✕</button>
+      </div>
+      <div id="modulePickerGrid" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <!-- Populated from ModuleRegistry -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Profile Header -->
+  <div
+    id="profileModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-obsidian/80 p-4 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="w-full max-w-md rounded border border-borderhud bg-panel p-5 shadow-2xl">
+      <div class="mb-4 flex items-center justify-between border-b border-borderhud pb-3">
+        <h3 class="font-mono text-xs font-semibold uppercase tracking-widest text-gold">// Operator Profile</h3>
+        <button data-close-modal="profileModal" class="font-mono text-sm text-hudmuted hover:text-hudtext">✕</button>
+      </div>
+      <form id="profileForm" class="space-y-4">
+        <div>
+          <label class="mb-1 block font-mono text-[10px] uppercase tracking-wider text-hudmuted">Callsign</label>
+          <input id="inputCallsign" type="text" required class="w-full rounded border border-borderhud bg-obsidian px-3 py-2 font-mono text-sm text-hudtext focus:border-gold focus:outline-none" />
+        </div>
+        <div>
+          <label class="mb-1 block font-mono text-[10px] uppercase tracking-wider text-hudmuted">Subtitle / Operation</label>
+          <input id="inputSubtitle" type="text" required class="w-full rounded border border-borderhud bg-obsidian px-3 py-2 font-mono text-sm text-hudtext focus:border-gold focus:outline-none" />
+        </div>
+        <div>
+          <label class="mb-1 block font-mono text-[10px] uppercase tracking-wider text-hudmuted">Current Target Badge</label>
+          <input id="inputTarget" type="text" placeholder="e.g., TARGET: 10,000 SR" class="w-full rounded border border-borderhud bg-obsidian px-3 py-2 font-mono text-sm text-hudtext focus:border-gold focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="profileModal" class="rounded border border-borderhud px-3 py-1.5 font-mono text-xs text-hudmuted hover:text-hudtext">Cancel</button>
+          <button type="submit" class="rounded bg-gold px-4 py-1.5 font-mono text-xs font-semibold text-obsidian hover:opacity-90">Save Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Generic Prompt (used instead of window.prompt) -->
+  <div
+    id="promptModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-obsidian/80 p-4 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="w-full max-w-sm rounded border border-borderhud bg-panel p-5 shadow-2xl">
+      <h3 id="promptModalTitle" class="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-gold">// Edit</h3>
+      <form id="promptModalForm" class="space-y-4">
+        <input id="promptModalInput" type="text" required class="w-full rounded border border-borderhud bg-obsidian px-3 py-2 font-mono text-sm text-hudtext focus:border-gold focus:outline-none" />
+        <div class="flex justify-end gap-2">
+          <button type="button" data-close-modal="promptModal" class="rounded border border-borderhud px-3 py-1.5 font-mono text-xs text-hudmuted hover:text-hudtext">Cancel</button>
+          <button type="submit" class="rounded bg-gold px-4 py-1.5 font-mono text-xs font-semibold text-obsidian hover:opacity-90">Confirm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Generic Confirm (used instead of window.confirm) -->
+  <div
+    id="confirmModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-obsidian/80 p-4 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="w-full max-w-sm rounded border border-borderhud bg-panel p-5 shadow-2xl">
+      <h3 id="confirmModalTitle" class="mb-2 font-mono text-xs font-semibold uppercase tracking-widest text-loss">// Confirm Action</h3>
+      <p id="confirmModalMessage" class="mb-5 text-xs leading-relaxed text-hudmuted"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close-modal="confirmModal" class="rounded border border-borderhud px-3 py-1.5 font-mono text-xs text-hudmuted hover:text-hudtext">Cancel</button>
+        <button type="button" id="confirmModalOkBtn" class="rounded bg-loss px-4 py-1.5 font-mono text-xs font-semibold text-obsidian hover:opacity-90">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide-Over Drawer: Data, File I/O & Settings -->
+  <div
+    id="dataDrawerBackdrop"
+    class="fixed inset-0 z-50 hidden bg-obsidian/70 backdrop-blur-sm"
+  >
+    <aside
+      id="dataDrawer"
+      class="ml-auto flex h-full w-full max-w-md flex-col border-l border-borderhud bg-charcoal shadow-2xl"
+    >
+      <div class="flex items-center justify-between border-b border-borderhud px-5 py-4">
+        <div>
+          <h3 class="font-mono text-xs font-semibold uppercase tracking-widest text-gold">// File I/O & Data</h3>
+          <p class="mt-0.5 text-[11px] text-hudmuted">100% local. Zero server required.</p>
+        </div>
+        <button id="closeDataDrawerBtn" class="font-mono text-sm text-hudmuted hover:text-hudtext">✕</button>
+      </div>
+
+      <div class="flex-1 space-y-6 overflow-y-auto p-5">
+        <!-- Direct Disk Save (File System Access API) -->
+        <section class="rounded border border-borderhud bg-panel p-4">
+          <div class="mb-1 flex items-center justify-between">
+            <h4 class="font-mono text-xs font-semibold text-hudtext">Direct Disk Save</h4>
+            <span id="fsApiBadge" class="rounded border border-borderhud px-1.5 py-0.5 font-mono text-[9px] uppercase text-hudmuted">Checking...</span>
+          </div>
+          <p class="mb-3 text-[11px] leading-relaxed text-hudmuted">
+            Link a local <code class="text-hudtext">.json</code> file to save directly to disk with <code class="text-gold">Ctrl+S</code> or one click.
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button id="linkSaveFileBtn" class="rounded border border-gold/50 bg-gold/10 px-3 py-1.5 font-mono text-[11px] font-medium text-gold hover:bg-gold hover:text-obsidian transition-colors">
+              Link New File
+            </button>
+            <button id="openDiskFileBtn" class="rounded border border-borderhud bg-obsidian px-3 py-1.5 font-mono text-[11px] text-hudtext hover:border-borderhover transition-colors">
+              Open Disk File
+            </button>
+          </div>
+          <p id="linkedFileInfo" class="mt-2.5 hidden font-mono text-[10px] text-win"></p>
+        </section>
+
+        <!-- Export / Backup -->
+        <section class="rounded border border-borderhud bg-panel p-4 space-y-3">
+          <h4 class="font-mono text-xs font-semibold text-hudtext">Export / Save to File</h4>
+          <button
+            id="exportJsonBtn"
+            class="flex w-full items-center justify-between rounded border border-borderhud bg-obsidian px-3.5 py-2.5 text-left hover:border-gold/60 transition-colors"
+          >
+            <div>
+              <div class="font-mono text-xs font-medium text-hudtext">Save .JSON Backup</div>
+              <div class="text-[11px] text-hudmuted">Clean formatted state backup file</div>
+            </div>
+            <span class="font-mono text-xs text-gold">↓</span>
+          </button>
+
+          <button
+            id="exportHtmlSnapshotBtn"
+            class="flex w-full items-center justify-between rounded border border-gold/40 bg-gold/5 px-3.5 py-2.5 text-left hover:border-gold transition-colors"
+          >
+            <div>
+              <div class="font-mono text-xs font-medium text-gold">Save Standalone HTML Snapshot</div>
+              <div class="text-[11px] text-hudmuted">Downloads this exact app with your data baked in</div>
+            </div>
+            <span class="font-mono text-xs text-gold">↓</span>
+          </button>
+        </section>
+
+        <!-- Import / Restore -->
+        <section class="rounded border border-borderhud bg-panel p-4 space-y-3">
+          <h4 class="font-mono text-xs font-semibold text-hudtext">Load / Import Backup</h4>
+          <button
+            id="importJsonBtn"
+            class="flex w-full items-center justify-between rounded border border-borderhud bg-obsidian px-3.5 py-2.5 text-left hover:border-win/60 transition-colors"
+          >
+            <div>
+              <div class="font-mono text-xs font-medium text-hudtext">Load .JSON File</div>
+              <div class="text-[11px] text-hudmuted">Or drag & drop a .json file onto the top header</div>
+            </div>
+            <span class="font-mono text-xs text-win">↑</span>
+          </button>
+        </section>
+
+        <!-- Cross-Platform App Packaging (Android / Windows 11 / Linux) -->
+        <section class="rounded border border-borderhud bg-panel p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="font-mono text-xs font-semibold text-hudtext">Install as App (PWA)</h4>
+            <span class="rounded border border-gold/40 bg-gold/10 px-1.5 py-0.5 font-mono text-[9px] uppercase text-gold">Android · Win11 · Linux</span>
+          </div>
+          <p class="text-[11px] leading-relaxed text-hudmuted">
+            Host this folder on localhost or HTTPS (GitHub Pages, Netlify, etc.) and click Install—or download the companion PWA files below.
+          </p>
+          <button
+            id="installPwaBtn"
+            class="hidden w-full items-center justify-between rounded border border-gold bg-gold/15 px-3.5 py-2 text-left font-mono text-xs font-semibold text-gold hover:bg-gold hover:text-obsidian transition-colors"
+          >
+            <span>Install App on This Device</span>
+            <span>⊕</span>
+          </button>
+          <div class="flex flex-wrap gap-2">
+            <button
+              id="downloadManifestBtn"
+              class="rounded border border-borderhud bg-obsidian px-3 py-1.5 font-mono text-[11px] text-hudtext hover:border-gold/50 transition-colors"
+            >
+              Download manifest.json
+            </button>
+            <button
+              id="downloadSwBtn"
+              class="rounded border border-borderhud bg-obsidian px-3 py-1.5 font-mono text-[11px] text-hudtext hover:border-gold/50 transition-colors"
+            >
+              Download sw.js
+            </button>
+          </div>
+        </section>
+
+        <!-- Danger / Reset Zone -->
+        <section class="rounded border border-loss/30 bg-loss/5 p-4 space-y-2.5">
+          <h4 class="font-mono text-xs font-semibold text-loss">Reset & Maintenance</h4>
+          <div class="flex flex-wrap gap-2">
+            <button
+              id="resetDefaultsBtn"
+              class="rounded border border-borderhud bg-obsidian px-3 py-1.5 font-mono text-[11px] text-hudtext hover:border-gold/50 transition-colors"
+            >
+              Reset to Default Layout
+            </button>
+            <button
+              id="clearAllDataBtn"
+              class="rounded border border-loss/40 bg-obsidian px-3 py-1.5 font-mono text-[11px] text-loss hover:bg-loss hover:text-obsidian transition-colors"
+            >
+              Clear All Data
+            </button>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- =========================================================================
+       100% MODULAR SINGLE-FILE JAVASCRIPT ARCHITECTURE
+       Modules: AppConfig, EventBus, StorageEngine, FileIO, ModuleRegistry,
+                Components, DashboardLayout
+  ========================================================================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* -----------------------------------------------------------------------
+       * 1. AppConfig — Constants, Default State, Utilities
+       * --------------------------------------------------------------------- */
+      const AppConfig = {
+        STORAGE_KEY: 'ego_mw4_modular_tracker_v2',
+        VERSION: '2.0.0',
+        SPAN_OPTIONS: [1, 2, 3, 4],
+
+        uid(prefix = 'id') {
+          return `${prefix}_${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
+        },
+
+        escapeHtml(str) {
+          return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        },
+
+        todayIso() {
+          return new Date().toISOString().split('T')[0];
+        },
+
+        getDefaultState() {
+          const tabOverview = 'tab_overview';
+          const tabMatches = 'tab_matches';
+          const tabPractice = 'tab_practice';
+          const tabLoadouts = 'tab_loadouts';
+          const matchLogId = 'mod_match_log_1';
+
+          return {
+            version: this.VERSION,
+            profile: {
+              callsign: 'EGO',
+              subtitle: 'ROAD TO PRO',
+              target: 'TARGET: 10,000 SR',
+            },
+            ui: {
+              activeTabId: tabOverview,
+              editMode: false,
+            },
+            tabs: [
+              { id: tabOverview, name: 'Overview' },
+              { id: tabMatches, name: 'Match History' },
+              { id: tabPractice, name: 'Practice' },
+              { id: tabLoadouts, name: 'Loadouts' },
+            ],
+            modules: [
+              // OVERVIEW TAB
+              {
+                id: 'mod_kpi_sr',
+                tabId: tabOverview,
+                type: 'kpi',
+                title: 'Current SR',
+                span: 1,
+                collapsed: false,
+                data: { value: '8,140', delta: '+185 today · Crimson II', accent: 'gold' },
+              },
+              {
+                id: 'mod_kpi_wr',
+                tabId: tabOverview,
+                type: 'kpi',
+                title: 'Win Rate',
+                span: 1,
+                collapsed: false,
+                data: { value: '61.4%', delta: 'Last 25 matches', accent: 'win' },
+              },
+              {
+                id: 'mod_kpi_kd',
+                tabId: tabOverview,
+                type: 'kpi',
+                title: 'Overall K/D',
+                span: 1,
+                collapsed: false,
+                data: { value: '1.28', delta: '+0.09 vs last week', accent: 'neutral' },
+              },
+              {
+                id: 'mod_kpi_hours',
+                tabId: tabOverview,
+                type: 'kpi',
+                title: 'Grind Hours',
+                span: 1,
+                collapsed: false,
+                data: { value: '412h', delta: 'Phase 02 · Ranked Climb', accent: 'olive' },
+              },
+              {
+                id: 'mod_sr_chart',
+                tabId: tabOverview,
+                type: 'chart',
+                title: 'SR Progression',
+                span: 3,
+                collapsed: false,
+                data: {
+                  mode: 'manual', // 'manual' or 'linked'
+                  linkedModuleId: matchLogId,
+                  points: [
+                    { label: 'W1', value: 7420 },
+                    { label: 'W2', value: 7580 },
+                    { label: 'W3', value: 7510 },
+                    { label: 'W4', value: 7740 },
+                    { label: 'W5', value: 7895 },
+                    { label: 'W6', value: 8010 },
+                    { label: 'W7', value: 8140 },
+                  ],
+                },
+              },
+              {
+                id: 'mod_milestones',
+                tabId: tabOverview,
+                type: 'milestones',
+                title: 'Road to Pro Milestones',
+                span: 1,
+                collapsed: false,
+                data: {
+                  items: [
+                    { id: 'm1', text: 'Lock in core sens & settings', done: true },
+                    { id: 'm2', text: 'Hit Crimson Division', done: true },
+                    { id: 'm3', text: 'Reach Iridescent (10k SR)', done: false },
+                    { id: 'm4', text: 'Run daily 4v4 scrims', done: false },
+                    { id: 'm5', text: 'Enter Open Qualifiers', done: false },
+                  ],
+                },
+              },
+              {
+                id: 'mod_focus_note',
+                tabId: tabOverview,
+                type: 'note',
+                title: 'Active Focus & Takeaways',
+                span: 4,
+                collapsed: false,
+                data: {
+                  content:
+                    'CURRENT PRIORITY:\n• Rotate 15–18 seconds early on Hardpoint hills.\n• Stay disciplined on SnD defense setups — stop ego-challing man-advantage.\n• Keep comms concise: location, count, status.',
+                },
+              },
+
+              // MATCH HISTORY TAB
+              {
+                id: matchLogId,
+                tabId: tabMatches,
+                type: 'matchlog',
+                title: 'Match & Grind Log',
+                span: 4,
+                collapsed: false,
+                data: {
+                  baseSr: 7955,
+                  entries: [
+                    { id: 'e1', date: '2026-12-30', mode: 'HP · Terminal', result: 'W', srDelta: '+65', kd: '1.42', notes: 'Early rotations locked P2 spawns' },
+                    { id: 'e2', date: '2026-12-30', mode: 'SnD · Highrise', result: 'W', srDelta: '+58', kd: '1.60', notes: 'Strong mid-round lurk timings' },
+                    { id: 'e3', date: '2026-12-29', mode: 'CTRL · Invasion', result: 'L', srDelta: '-24', kd: '0.94', notes: 'Slow trades on B point offense' },
+                    { id: 'e4', date: '2026-12-29', mode: 'HP · Skidrow', result: 'W', srDelta: '+86', kd: '1.51', notes: 'Clean comms & hill soaking' },
+                  ],
+                },
+              },
+
+              // PRACTICE TAB
+              {
+                id: 'mod_custom_vod',
+                tabId: tabPractice,
+                type: 'table',
+                title: 'VOD Review & Aim Drill Log',
+                span: 4,
+                collapsed: false,
+                data: {
+                  columns: ['Date', 'Focus Area', 'Duration', 'Key Fix'],
+                  rows: [
+                    ['2026-12-30', 'Bot Centering', '20m', 'Lowered ADS mult slightly for long-range tracking'],
+                    ['2026-12-28', 'HP Spawn Review', '35m', 'Stopped pushing old hill with <18s remaining'],
+                  ],
+                },
+              },
+              {
+                id: 'mod_warmup_check',
+                tabId: tabPractice,
+                type: 'milestones',
+                title: 'Daily Warm-Up Checklist',
+                span: 2,
+                collapsed: false,
+                data: {
+                  items: [
+                    { id: 'w1', text: '15 min dynamic tracking vs bots', done: false },
+                    { id: 'w2', text: '5 min movement & slide-cancel fluidity', done: false },
+                    { id: 'w3', text: 'Review 1 lost map before logging off', done: false },
+                  ],
+                },
+              },
+
+              // LOADOUTS TAB
+              {
+                id: 'mod_vault_ctrl',
+                tabId: tabLoadouts,
+                type: 'vault',
+                title: 'Controller & Telemetry Settings',
+                span: 2,
+                collapsed: false,
+                data: {
+                  pairs: [
+                    { key: 'Sensitivity (H / V)', value: '6 / 6' },
+                    { key: 'ADS Multiplier', value: '0.85' },
+                    { key: 'Left / Right Deadzone', value: '0.03 / 0.05' },
+                    { key: 'Aim Response Curve', value: 'Dynamic' },
+                    { key: 'FOV', value: '103 (Affected)' },
+                  ],
+                },
+              },
+              {
+                id: 'mod_vault_ar',
+                tabId: tabLoadouts,
+                type: 'vault',
+                title: 'Main AR Competitive Build',
+                span: 2,
+                collapsed: false,
+                data: {
+                  pairs: [
+                    { key: 'Primary', value: 'MCW (Ranked Spec)' },
+                    { key: 'Optic', value: 'MK. 3 Reflector' },
+                    { key: 'Barrel', value: '16.5" Cyclone Long' },
+                    { key: 'Muzzle', value: 'L4R Flash Hider' },
+                    { key: 'Underbarrel', value: 'DR-6 Handstop' },
+                  ],
+                },
+              },
+            ],
+          };
+        },
+      };
+
+      /* -----------------------------------------------------------------------
+       * 2. EventBus — Simple Pub/Sub for reactive UI updates
+       * --------------------------------------------------------------------- */
+      const EventBus = {
+        listeners: {},
+        on(event, fn) {
+          if (!this.listeners[event]) this.listeners[event] = [];
+          this.listeners[event].push(fn);
+        },
+        emit(event, payload) {
+          (this.listeners[event] || []).forEach((fn) => fn(payload));
+        },
+      };
+
+      /* -----------------------------------------------------------------------
+       * 3. StorageEngine — Embedded Snapshot Hydration + localStorage Auto-Save
+       * --------------------------------------------------------------------- */
+      const StorageEngine = {
+        state: null,
+
+        load() {
+          // 1. Check for embedded state (from Standalone HTML Snapshot)
+          try {
+            const embeddedEl = document.getElementById('embedded-state');
+            if (embeddedEl && embeddedEl.textContent.trim() && embeddedEl.textContent.trim() !== 'null') {
+              const parsed = JSON.parse(embeddedEl.textContent);
+              if (parsed && Array.isArray(parsed.tabs) && Array.isArray(parsed.modules)) {
+                this.state = parsed;
+                // Sync into localStorage so future edits persist locally
+                this.persistLocalOnly();
+                return this.state;
+              }
+            }
+          } catch (err) {
+            console.warn('Embedded state parse skipped:', err);
+          }
+
+          // 2. Fallback to localStorage
+          try {
+            const raw = localStorage.getItem(AppConfig.STORAGE_KEY);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && Array.isArray(parsed.tabs) && Array.isArray(parsed.modules)) {
+                this.state = parsed;
+                return this.state;
+              }
+            }
+          } catch (err) {
+            console.warn('localStorage load failed:', err);
+          }
+
+          // 3. Default starter layout
+          this.state = AppConfig.getDefaultState();
+          this.persistLocalOnly();
+          return this.state;
+        },
+
+        persistLocalOnly() {
+          try {
+            localStorage.setItem(AppConfig.STORAGE_KEY, JSON.stringify(this.state));
+          } catch (err) {
+            console.warn('localStorage save failed:', err);
+          }
+        },
+
+        save(emitRender = false) {
+          this.persistLocalOnly();
+          const status = document.getElementById('saveStatusText');
+          if (status) {
+            status.textContent = '● Auto-saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          }
+          if (emitRender) EventBus.emit('state:changed');
+        },
+
+        replaceState(newState) {
+          if (!newState || !Array.isArray(newState.tabs) || !Array.isArray(newState.modules)) {
+            throw new Error('Invalid tracker file format.');
+          }
+          this.state = newState;
+          if (!this.state.ui) this.state.ui = { activeTabId: this.state.tabs[0]?.id || '', editMode: false };
+          this.save(true);
+        },
+
+        resetToDefault() {
+          this.state = AppConfig.getDefaultState();
+          this.save(true);
+        },
+
+        clearAll() {
+          const blankTab = { id: AppConfig.uid('tab'), name: 'Main' };
+          this.state = {
+            version: AppConfig.VERSION,
+            profile: { callsign: 'EGO', subtitle: 'ROAD TO PRO', target: '' },
+            ui: { activeTabId: blankTab.id, editMode: true },
+            tabs: [blankTab],
+            modules: [],
+          };
+          this.save(true);
+        },
+      };
+
+      /* -----------------------------------------------------------------------
+       * 4. FileIO — JSON Export/Import, Standalone HTML Snapshot, Disk Save API
+       * --------------------------------------------------------------------- */
+      const FileIO = {
+        fileHandle: null,
+        supportsFsApi: typeof window.showSaveFilePicker === 'function',
+
+        getTimestampedName(ext) {
+          const date = AppConfig.todayIso();
+          const slug = (StorageEngine.state.profile?.callsign || 'ego')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-');
+          return `${slug}-mw4-esports-tracker-${date}.${ext}`;
+        },
+
+        downloadBlob(content, filename, mimeType) {
+          const blob = new Blob([content], { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        },
+
+        exportJson() {
+          const json = JSON.stringify(StorageEngine.state, null, 2);
+          this.downloadBlob(json, this.getTimestampedName('json'), 'application/json');
+          Components.toast('JSON backup downloaded.', 'gold');
+        },
+
+        importJsonFile(file) {
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result));
+              StorageEngine.replaceState(parsed);
+              Components.toast(`Loaded "${file.name}"`, 'win');
+            } catch (err) {
+              Components.toast('Invalid JSON file. Could not load.', 'loss');
+            }
+          };
+          reader.readAsText(file);
+        },
+
+        exportStandaloneHtml() {
+          try {
+            // Clone the live DOM so we export clean HTML with embedded state
+            const docClone = document.documentElement.cloneNode(true);
+            const embeddedScript = docClone.querySelector('#embedded-state');
+            if (embeddedScript) {
+              // Escape closing script tag defensively without triggering HTML parser
+              const scriptClosePattern = new RegExp('<' + '/script', 'gi');
+              const safeJson = JSON.stringify(StorageEngine.state).replace(scriptClosePattern, '<\\/' + 'script');
+              embeddedScript.textContent = safeJson;
+            }
+            const html = '<!DOCTYPE html>\n' + docClone.outerHTML;
+            this.downloadBlob(html, this.getTimestampedName('html'), 'text/html;charset=utf-8');
+            Components.toast('Standalone HTML snapshot downloaded.', 'gold');
+          } catch (err) {
+            Components.toast('Could not generate HTML snapshot.', 'loss');
+          }
+        },
+
+        async linkNewDiskFile() {
+          if (!this.supportsFsApi) {
+            this.exportJson();
+            return;
+          }
+          try {
+            this.fileHandle = await window.showSaveFilePicker({
+              suggestedName: this.getTimestampedName('json'),
+              types: [{ description: 'JSON Tracker File', accept: { 'application/json': ['.json'] } }],
+            });
+            await this.quickSaveToDisk();
+            this.updateLinkedFileUI();
+          } catch (err) {
+            if (err.name !== 'AbortError') {
+              Components.toast('Could not link file.', 'loss');
+            }
+          }
+        },
+
+        async openDiskFile() {
+          if (!this.supportsFsApi) {
+            document.getElementById('jsonFileInput').click();
+            return;
+          }
+          try {
+            const [handle] = await window.showOpenFilePicker({
+              types: [{ description: 'JSON Tracker File', accept: { 'application/json': ['.json'] } }],
+            });
+            const file = await handle.getFile();
+            const text = await file.text();
+            const parsed = JSON.parse(text);
+            StorageEngine.replaceState(parsed);
+            this.fileHandle = handle;
+            this.updateLinkedFileUI();
+            Components.toast(`Linked & loaded "${file.name}"`, 'win');
+          } catch (err) {
+            if (err.name !== 'AbortError') {
+              Components.toast('Could not open disk file.', 'loss');
+            }
+          }
+        },
+
+        async quickSaveToDisk() {
+          if (!this.fileHandle) {
+            this.exportJson();
+            return;
+          }
+          try {
+            const writable = await this.fileHandle.createWritable();
+            await writable.write(JSON.stringify(StorageEngine.state, null, 2));
+            await writable.close();
+            Components.toast(`Saved to "${this.fileHandle.name}"`, 'win');
+          } catch (err) {
+            Components.toast('Disk save failed. Try re-linking file.', 'loss');
+          }
+        },
+
+        updateLinkedFileUI() {
+          const btn = document.getElementById('quickSaveBtn');
+          const label = document.getElementById('linkedFileNameLabel');
+          const info = document.getElementById('linkedFileInfo');
+          const badge = document.getElementById('fsApiBadge');
+
+          if (badge) {
+            badge.textContent = this.supportsFsApi ? 'Supported' : 'Fallback Mode';
+            badge.className = this.supportsFsApi
+              ? 'rounded border border-win/40 bg-win/10 px-1.5 py-0.5 font-mono text-[9px] uppercase text-win'
+              : 'rounded border border-borderhud px-1.5 py-0.5 font-mono text-[9px] uppercase text-hudmuted';
+          }
+
+          if (this.fileHandle) {
+            btn.classList.remove('hidden');
+            btn.classList.add('inline-flex');
+            label.textContent = `Save: ${this.fileHandle.name}`;
+            info.classList.remove('hidden');
+            info.textContent = `● Linked to ${this.fileHandle.name} (Ctrl+S to save)`;
+          } else {
+            btn.classList.add('hidden');
+            btn.classList.remove('inline-flex');
+            info.classList.add('hidden');
+          }
+        },
+      };
+
+      /* -----------------------------------------------------------------------
+       * 5. ModuleRegistry — Definitions, Default Data & Renderers for All Widgets
+       * --------------------------------------------------------------------- */
+      const ModuleRegistry = {
+        definitions: {
+          kpi: {
+            label: 'Stat / KPI Tile',
+            desc: 'Single telemetry metric with label, value, delta, and accent color.',
+            defaultSpan: 1,
+            createData: () => ({ value: '0', delta: 'Subtext / delta', accent: 'gold' }),
+            render: (mod, bodyEl, persist) => {
+              const accents = {
+                gold: 'text-gold',
+                win: 'text-win',
+                loss: 'text-loss',
+                olive: 'text-olive',
+                neutral: 'text-hudtext',
+              };
+              const d = mod.data;
+              bodyEl.innerHTML = `
+                <div class="flex flex-col gap-1.5">
+                  <input
+                    data-field="value"
+                    type="text"
+                    value="${AppConfig.escapeHtml(d.value)}"
+                    class="w-full bg-transparent font-mono text-2xl sm:text-3xl font-bold tracking-tight focus:outline-none focus:ring-1 focus:ring-gold/40 rounded px-1 -ml-1 ${accents[d.accent] || 'text-hudtext'}"
+                  />
+                  <input
+                    data-field="delta"
+                    type="text"
+                    value="${AppConfig.escapeHtml(d.delta)}"
+                    class="w-full bg-transparent font-mono text-[11px] text-hudmuted focus:outline-none focus:text-hudtext px-1 -ml-1 rounded"
+                  />
+                  <div class="mt-2 flex items-center gap-1.5 edit-only-control ${StorageEngine.state.ui.editMode ? '' : 'hidden'}">
+                    ${Object.keys(accents)
+                      .map(
+                        (a) => `<button type="button" data-accent="${a}" class="h-3.5 w-3.5 rounded-full border ${
+                          d.accent === a ? 'border-hudtext scale-110' : 'border-borderhud opacity-60'
+                        }" style="background:${
+                          a === 'gold' ? '#d4af37' : a === 'win' ? '#4ade80' : a === 'loss' ? '#f87171' : a === 'olive' ? '#7d8c6d' : '#eef1f4'
+                        }" title="Accent: ${a}"></button>`
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              `;
+              bodyEl.querySelector('[data-field="value"]').addEventListener('change', (e) => {
+                d.value = e.target.value;
+                persist();
+              });
+              bodyEl.querySelector('[data-field="delta"]').addEventListener('change', (e) => {
+                d.delta = e.target.value;
+                persist();
+              });
+              bodyEl.querySelectorAll('[data-accent]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                  d.accent = btn.dataset.accent;
+                  persist(true);
+                });
+              });
+            },
+          },
+
+          chart: {
+            label: 'SR / Progression Chart',
+            desc: 'Interactive SVG line chart with editable points or linked to a Match Log.',
+            defaultSpan: 3,
+            createData: () => ({
+              mode: 'manual',
+              linkedModuleId: '',
+              points: [
+                { label: 'P1', value: 7500 },
+                { label: 'P2', value: 7620 },
+                { label: 'P3', value: 7780 },
+                { label: 'P4', value: 7910 },
+              ],
+            }),
+            render: (mod, bodyEl, persist) => {
+              const d = mod.data;
+              const matchLogs = StorageEngine.state.modules.filter((m) => m.type === 'matchlog');
+              let pts = d.points || [];
+
+              if (d.mode === 'linked' && d.linkedModuleId) {
+                const targetLog = matchLogs.find((m) => m.id === d.linkedModuleId);
+                if (targetLog && Array.isArray(targetLog.data.entries)) {
+                  let sr = Number(targetLog.data.baseSr) || 0;
+                  const sorted = [...targetLog.data.entries].reverse();
+                  pts = [{ label: 'Start', value: sr }];
+                  sorted.forEach((entry, idx) => {
+                    const delta = parseInt(String(entry.srDelta).replace(/[^-\d]/g, ''), 10) || 0;
+                    sr += delta;
+                    pts.push({ label: entry.date ? entry.date.slice(5) : `#${idx + 1}`, value: sr });
+                  });
+                }
+              }
+
+              // Compute SVG geometry
+              const w = 640;
+              const h = 190;
+              const padX = 44;
+              const padY = 24;
+              const vals = pts.map((p) => Number(p.value) || 0);
+              const minV = vals.length ? Math.min(...vals) : 0;
+              const maxV = vals.length ? Math.max(...vals) : 100;
+              const range = maxV - minV || 100;
+              const yMin = minV - range * 0.15;
+              const yMax = maxV + range * 0.15;
+
+              const coords = pts.map((p, i) => {
+                const x = pts.length === 1 ? w / 2 : padX + (i / (pts.length - 1)) * (w - padX * 2);
+                const y = h - padY - ((p.value - yMin) / (yMax - yMin || 1)) * (h - padY * 2);
+                return { x, y, ...p };
+              });
+
+              const polyline = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+              const areaPath =
+                coords.length > 1
+                  ? `M ${coords[0].x},${h - padY} L ${coords.map((c) => `${c.x},${c.y}`).join(' L ')} L ${coords[coords.length - 1].x},${h - padY} Z`
+                  : '';
+
+              bodyEl.innerHTML = `
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 font-mono text-[10px]">
+                    <button type="button" data-mode="manual" class="rounded border px-2 py-0.5 ${
+                      d.mode !== 'linked' ? 'border-gold/60 bg-gold/10 text-gold' : 'border-borderhud text-hudmuted'
+                    }">Manual Points</button>
+                    <button type="button" data-mode="linked" class="rounded border px-2 py-0.5 ${
+                      d.mode === 'linked' ? 'border-gold/60 bg-gold/10 text-gold' : 'border-borderhud text-hudmuted'
+                    }" ${matchLogs.length === 0 ? 'disabled title="Add a Match Log module first"' : ''}>Link Match Log</button>
+                    ${
+                      d.mode === 'linked' && matchLogs.length > 0
+                        ? `<select data-link-select class="rounded border border-borderhud bg-obsidian px-2 py-0.5 text-hudtext focus:outline-none">
+                            ${matchLogs
+                              .map(
+                                (m) => `<option value="${m.id}" ${d.linkedModuleId === m.id ? 'selected' : ''}>${AppConfig.escapeHtml(m.title)}</option>`
+                              )
+                              .join('')}
+                          </select>`
+                        : ''
+                    }
+                  </div>
+                  ${
+                    coords.length
+                      ? `<span class="font-mono text-[11px] text-hudmuted">Latest: <strong class="text-gold">${coords[coords.length - 1].value.toLocaleString()} SR</strong></span>`
+                      : ''
+                  }
+                </div>
+
+                <div class="w-full overflow-hidden rounded border border-borderhud bg-obsidian/70 p-2">
+                  <svg viewBox="0 0 ${w} ${h}" class="h-auto w-full block">
+                    <defs>
+                      <linearGradient id="goldArea_${mod.id}" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#d4af37" stop-opacity="0.22"></stop>
+                        <stop offset="100%" stop-color="#d4af37" stop-opacity="0"></stop>
+                      </linearGradient>
+                    </defs>
+                    <!-- Horizontal Gridlines -->
+                    ${[0.25, 0.5, 0.75]
+                      .map((f) => {
+                        const y = padY + f * (h - padY * 2);
+                        const lbl = Math.round(yMax - f * (yMax - yMin));
+                        return `
+                          <line x1="${padX}" y1="${y}" x2="${w - padX}" y2="${y}" stroke="#232730" stroke-dasharray="3 3" />
+                          <text x="${padX - 6}" y="${y + 3}" text-anchor="end" fill="#88919e" font-size="9" font-family="JetBrains Mono">${lbl}</text>
+                        `;
+                      })
+                      .join('')}
+                    ${areaPath ? `<path d="${areaPath}" fill="url(#goldArea_${mod.id})" />` : ''}
+                    ${polyline ? `<polyline fill="none" stroke="#d4af37" stroke-width="2" points="${polyline}" />` : ''}
+                    ${coords
+                      .map(
+                        (c) => `
+                        <g>
+                          <circle cx="${c.x}" cy="${c.y}" r="3.5" fill="#0a0b0d" stroke="#d4af37" stroke-width="2" />
+                          <title>${AppConfig.escapeHtml(c.label)}: ${c.value}</title>
+                          <text x="${c.x}" y="${h - 6}" text-anchor="middle" fill="#88919e" font-size="9" font-family="JetBrains Mono">${AppConfig.escapeHtml(c.label)}</text>
+                        </g>
+                      `
+                      )
+                      .join('')}
+                  </svg>
+                </div>
+
+                ${
+                  d.mode !== 'linked'
+                    ? `
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                      ${d.points
+                        .map(
+                          (pt, idx) => `
+                          <div class="inline-flex items-center gap-1 rounded border border-borderhud bg-obsidian px-2 py-1 font-mono text-[10px]">
+                            <input data-pt-label="${idx}" value="${AppConfig.escapeHtml(pt.label)}" class="w-9 bg-transparent text-hudmuted focus:outline-none" />
+                            <input data-pt-val="${idx}" type="number" value="${pt.value}" class="w-14 bg-transparent text-gold focus:outline-none" />
+                            <button type="button" data-pt-del="${idx}" class="text-hudmuted hover:text-loss">×</button>
+                          </div>
+                        `
+                        )
+                        .join('')}
+                      <button type="button" data-pt-add class="rounded border border-dashed border-borderhud px-2.5 py-1 font-mono text-[10px] text-hudmuted hover:border-gold hover:text-gold">+ Point</button>
+                    </div>
+                  `
+                    : ''
+                }
+              `;
+
+              bodyEl.querySelectorAll('[data-mode]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                  d.mode = btn.dataset.mode;
+                  if (d.mode === 'linked' && !d.linkedModuleId && matchLogs[0]) {
+                    d.linkedModuleId = matchLogs[0].id;
+                  }
+                  persist(true);
+                });
+              });
+
+              const linkSelect = bodyEl.querySelector('[data-link-select]');
+              if (linkSelect) {
+                linkSelect.addEventListener('change', (e) => {
+                  d.linkedModuleId = e.target.value;
+                  persist(true);
+                });
+              }
+
+              bodyEl.querySelectorAll('[data-pt-label]').forEach((inp) => {
+                inp.addEventListener('change', (e) => {
+                  d.points[Number(inp.dataset.ptLabel)].label = e.target.value;
+                  persist(true);
+                });
+              });
+              bodyEl.querySelectorAll('[data-pt-val]').forEach((inp) => {
+                inp.addEventListener('change', (e) => {
+                  d.points[Number(inp.dataset.ptVal)].value = Number(e.target.value) || 0;
+                  persist(true);
+                });
+              });
+              bodyEl.querySelectorAll('[data-pt-del]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                  d.points.splice(Number(btn.dataset.ptDel), 1);
+                  persist(true);
+                });
+              });
+              const addPtBtn = bodyEl.querySelector('[data-pt-add]');
+              if (addPtBtn) {
+                addPtBtn.addEventListener('click', () => {
+                  const lastVal = d.points.length ? Number(d.points[d.points.length - 1].value) : 7500;
+                  d.points.push({ label: `P${d.points.length + 1}`, value: lastVal + 50 });
+                  persist(true);
+                });
+              }
+            },
+          },
+
+          matchlog: {
+            label: 'Match & Grind Log',
+            desc: 'Track Date, Mode/Map, W/L, SR change, K/D, and match notes.',
+            defaultSpan: 4,
+            createData: () => ({
+              baseSr: 7500,
+              entries: [
+                { id: AppConfig.uid('m'), date: AppConfig.todayIso(), mode: 'HP · Map', result: 'W', srDelta: '+50', kd: '1.25', notes: '' },
+              ],
+            }),
+            render: (mod, bodyEl, persist) => {
+              const d = mod.data;
+              bodyEl.innerHTML = `
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 font-mono text-[10px] text-hudmuted">
+                    <span>BASE SR:</span>
+                    <input data-base-sr type="number" value="${d.baseSr ?? 7500}" class="w-20 rounded border border-borderhud bg-obsidian px-2 py-0.5 text-gold focus:border-gold focus:outline-none" />
+                  </div>
+                  <button type="button" data-add-match class="rounded border border-gold/50 bg-gold/10 px-2.5 py-1 font-mono text-[10px] font-medium text-gold hover:bg-gold hover:text-obsidian transition-colors">+ Log Match</button>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full min-w-[600px] border-collapse text-left font-mono text-xs">
+                    <thead>
+                      <tr class="border-b border-borderhud text-[10px] uppercase tracking-wider text-hudmuted">
+                        <th class="py-2 pr-3">Date</th>
+                        <th class="py-2 pr-3">Mode / Map</th>
+                        <th class="py-2 pr-3">Res</th>
+                        <th class="py-2 pr-3">SR Δ</th>
+                        <th class="py-2 pr-3">K/D</th>
+                        <th class="py-2 pr-3">Notes</th>
+                        <th class="py-2 w-8"></th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-borderhud/50">
+                      ${d.entries
+                        .map(
+                          (row, i) => `
+                          <tr class="hover:bg-charcoal/50">
+                            <td class="py-1.5 pr-2"><input data-r="${i}" data-k="date" value="${AppConfig.escapeHtml(row.date)}" class="w-24 bg-transparent text-hudmuted focus:text-hudtext focus:outline-none" /></td>
+                            <td class="py-1.5 pr-2"><input data-r="${i}" data-k="mode" value="${AppConfig.escapeHtml(row.mode)}" class="w-32 bg-transparent text-hudtext focus:outline-none" /></td>
+                            <td class="py-1.5 pr-2">
+                              <button type="button" data-toggle-wl="${i}" class="rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                row.result === 'W' ? 'bg-win/15 text-win' : 'bg-loss/15 text-loss'
+                              }">${row.result === 'W' ? 'W' : 'L'}</button>
+                            </td>
+                            <td class="py-1.5 pr-2"><input data-r="${i}" data-k="srDelta" value="${AppConfig.escapeHtml(row.srDelta)}" class="w-14 bg-transparent ${
+                              String(row.srDelta).startsWith('-') ? 'text-loss' : 'text-win'
+                            } focus:outline-none" /></td>
+                            <td class="py-1.5 pr-2"><input data-r="${i}" data-k="kd" value="${AppConfig.escapeHtml(row.kd)}" class="w-12 bg-transparent text-gold focus:outline-none" /></td>
+                            <td class="py-1.5 pr-2"><input data-r="${i}" data-k="notes" value="${AppConfig.escapeHtml(row.notes)}" placeholder="Takeaway..." class="w-full min-w-[140px] bg-transparent font-sans text-xs text-hudmuted focus:text-hudtext focus:outline-none" /></td>
+                            <td class="py-1.5 text-right"><button type="button" data-del-row="${i}" class="text-hudmuted hover:text-loss">✕</button></td>
+                          </tr>
+                        `
+                        )
+                        .join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `;
+
+              bodyEl.querySelector('[data-base-sr]').addEventListener('change', (e) => {
+                d.baseSr = Number(e.target.value) || 0;
+                persist(true);
+              });
+              bodyEl.querySelector('[data-add-match]').addEventListener('click', () => {
+                d.entries.unshift({
+                  id: AppConfig.uid('m'),
+                  date: AppConfig.todayIso(),
+                  mode: 'HP · Map',
+                  result: 'W',
+                  srDelta: '+45',
+                  kd: '1.20',
+                  notes: '',
+                });
+                persist(true);
+              });
+              bodyEl.querySelectorAll('[data-r]').forEach((inp) => {
+                inp.addEventListener('change', () => {
+                  d.entries[Number(inp.dataset.r)][inp.dataset.k] = inp.value;
+                  persist(true);
+                });
+              });
+              bodyEl.querySelectorAll('[data-toggle-wl]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                  const row = d.entries[Number(btn.dataset.toggleWl)];
+                  row.result = row.result === 'W' ? 'L' : 'W';
+                  persist(true);
+                });
+              });
+              bodyEl.querySelectorAll('[data-del-row]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                  d.entries.splice(Number(btn.dataset.delRow), 1);
+                  persist(true);
+                });
+              });
+            },
+          },
+
+          milestones: {
+            label: 'Milestones / Roadmap',
+            desc: 'Interactive checklist with live progress bar.',
+            defaultSpan: 1,
+            createData: () => ({
+              items: [
+                { id: AppConfig.uid('ms'), text: 'First milestone', done: false },
+                { id: AppConfig.uid('ms'), text: 'Second milestone', done: false },
+              ],
+            }),
+            render: (mod, bodyEl, persist) => {
+              const items = mod.data.items || [];
+              const done = items.filter((x) => x.done).length;
+              const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+
+              bodyEl.innerHTML = `
+                <div class="mb-3">
+                  <div class="mb-1.5 flex items-center justify-between font-mono text-[10px]">
+                    <span class="text-hudmuted">${done} / ${items.length} complete</span>
+                    <span class="text-gold font-semibold">${pct}%</span>
+                  </div>
+                  <div class="h-1.5 w-full overflow-hidden rounded-sm bg-obsidian border border-borderhud">
+                    <div class="h-full bg-gold transition-all duration-300" style="width:${pct}%"></div>
+                  </div>
+                </div>
+                <div class="space-y-2">
+                  ${items
+                    .map(
+                      (item, i) => `
+                      <div class="group flex items-center gap-2.5">
+                        <input type="checkbox" class="tactical-check" data-ms-check="${i}" ${item.done ? 'checked' : ''} />
+                        <input type="text" data-ms-text="${i}" value="${AppConfig.escapeHtml(item.text)}" class="flex-1 bg-transparent text-xs focus:outline-none ${
+                          item.done ? 'text-hudmuted line-through' : 'text-hudtext'
+                        }" />
+                        <button type="button" data-ms-del="${i}" class="opacity-0 group-hover:opacity-100 font-mono text-[11px] text-hudmuted hover:text-loss transition-opacity">×</button>
+                      </div>
+                    `
+                    )
+                    .join('')}
+                </div>
+                <button type="button" data-ms-add class="mt-3 font-mono text-[10px] text-hudmuted hover:text-gold transition-colors">+ Add milestone</button>
+              `;
+
+              bodyEl.querySelectorAll('[data-ms-check]').forEach((cb) => {
+                cb.addEventListener('change', () => {
+                  items[Number(cb.dataset.msCheck)].done = cb.checked;
+                  persist(true);
+                });
+              });
+              bodyEl.querySelectorAll('[data-ms-text]').forEach((inp) => {
+                inp.addEventListener('change', () => {
+                  items[Number(inp.dataset.msText)].text = inp.value;
+                  persist();
+                });
+              });
+              bodyEl.querySelectorAll('[data-ms-del]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                  items.splice(Number(btn.dataset.msDel), 1);
+                  persist(true);
+                });
+              });
+              bodyEl.querySelector('[data-ms-add]').addEventListener('click', () => {
+                items.push({ id: AppConfig.uid('ms'), text: 'New goal', done: false });
+                persist(true);
+              });
+            },
+          },
+
+          vault: {
+            label: 'Loadout / Settings Vault',
+            desc: 'Editable key-value specs for weapon builds, sens, FOV, deadzones.',
+            defaultSpan: 2,
+            createData: () => ({
+              pairs: [
+                { key: 'Sensitivity', value: '6 / 6' },
+                { key: 'FOV', value: '103' },
+              ],
+            }),
+            render: (mod, bodyEl, persist) => {
+              const pairs = mod.data.pairs || [];
+              bodyEl.innerHTML = `
+                <div class="divide-y divide-borderhud/50">
+                  ${pairs
+                    .map(
+                      (p, i) => `
+                      <div class="group flex items-center justify-between gap-3 py-2">
+                        <input data-vk="${i}" value="${AppConfig.escapeHtml(p.key)}" class="w-1/2 bg-transparent text-xs text-hudmuted focus:text-hudtext focus:outline-none" />
+                        <input data-vv="${i}" value="${AppConfig.escapeHtml(p.value)}" class="w-1/2 bg-transparent text-right font-mono text-xs text-gold focus:outline-none" />
+                        <button type="button" data-vd="${i}" class="opacity-0 group-hover:opacity-100 font-mono text-[11px] text-hudmuted hover:text-loss transition-opacity">×</button>
+                      </div>
+                    `
+                    )
+                    .join('')}
+                </div>
+                <button type="button" data-vadd class="mt-2 font-mono text-[10px] text-hudmuted hover:text-gold transition-colors">+ Add spec row</button>
+              `;
+              bodyEl.querySelectorAll('[data-vk]').forEach((inp) => {
+                inp.addEventListener('change', () => {
+                  pairs[Number(inp.dataset.vk)].key = inp.value;
+                  persist();
+                });
+              });
+              bodyEl.querySelectorAll('[data-vv]').forEach((inp) => {
+                inp.addEventListener('change', () => {
+                  pairs[Number(inp.dataset.vv)].value = inp.value;
+                  persist();
+                });
+              });
+              bodyEl.querySelectorAll('[data-vd]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                  pairs.splice(Number(btn.dataset.vd), 1);
+                  persist(true);
+                });
+              });
+              bodyEl.querySelector('[data-vadd]').addEventListener('click', () => {
+                pairs.push({ key: 'Setting', value: 'Value' });
+                persist(true);
+              });
+            },
+          },
+
+          note: {
+            label: 'Custom Note / Focus Block',
+            desc: 'Minimalist freeform scratchpad for VOD takeaways or callouts.',
+            defaultSpan: 2,
+            createData: () => ({ content: 'Write notes, VOD timestamps, or session priorities...' }),
+            render: (mod, bodyEl, persist) => {
+              bodyEl.innerHTML = `
+                <textarea
+                  rows="5"
+                  class="w-full resize-y rounded border border-borderhud/70 bg-obsidian/60 p-3 font-mono text-xs leading-relaxed text-hudtext placeholder-hudmuted/50 focus:border-gold/60 focus:outline-none"
+                  placeholder="Write notes..."
+                >${AppConfig.escapeHtml(mod.data.content)}</textarea>
+              `;
+              bodyEl.querySelector('textarea').addEventListener('input', (e) => {
+                mod.data.content = e.target.value;
+                persist();
+              });
+            },
+          },
+
+          table: {
+            label: 'Custom Tracker Table',
+            desc: 'Define your own columns and rows for VOD reviews, scrims, or drills.',
+            defaultSpan: 4,
+            createData: () => ({
+              columns: ['Date', 'Item', 'Metric', 'Notes'],
+              rows: [[AppConfig.todayIso(), 'Example Drill', '84%', 'Solid consistency']],
+            }),
+            render: (mod, bodyEl, persist) => {
+              const d = mod.data;
+              bodyEl.innerHTML = `
+                <div class="mb-3 flex flex-wrap gap-2">
+                  <button type="button" data-t-addrow class="rounded border border-gold/40 bg-gold/10 px-2.5 py-1 font-mono text-[10px] text-gold hover:bg-gold hover:text-obsidian transition-colors">+ Row</button>
+                  <button type="button" data-t-addcol class="rounded border border-borderhud bg-obsidian px-2.5 py-1 font-mono text-[10px] text-hudmuted hover:text-hudtext transition-colors">+ Column</button>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full min-w-[480px] border-collapse text-left font-mono text-xs">
+                    <thead>
+                      <tr class="border-b border-borderhud">
+                        ${d.columns
+                          .map(
+                            (col, ci) => `
+                            <th class="py-2 pr-3">
+                              <div class="flex items-center gap-1">
+                                <input data-t-col="${ci}" value="${AppConfig.escapeHtml(col)}" class="w-full bg-transparent text-[10px] uppercase tracking-wider text-hudmuted focus:text-gold focus:outline-none" />
+                                ${d.columns.length > 1 ? `<button type="button" data-t-delcol="${ci}" class="text-[10px] text-hudmuted/50 hover:text-loss">×</button>` : ''}
+                              </div>
+                            </th>
+                          `
+                          )
+                          .join('')}
+                        <th class="w-7"></th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-borderhud/50">
+                      ${d.rows
+                        .map(
+                          (row, ri) => `
+                          <tr class="hover:bg-charcoal/50">
+                            ${d.columns
+                              .map(
+                                (_, ci) => `
+                                <td class="py-1.5 pr-3">
+                                  <input data-t-cell="${ri}:${ci}" value="${AppConfig.escapeHtml(row[ci] ?? '')}" class="w-full bg-transparent text-hudtext focus:outline-none" />
+                                </td>
+                              `
+                              )
+                              .join('')}
+                            <td class="py-1.5 text-right">
+                              <button type="button" data-t-delrow="${ri}" class="text-hudmuted hover:text-loss">✕</button>
+                            </td>
+                          </tr>
+                        `
+                        )
+                        .join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `;
+
+              bodyEl.querySelector('[data-t-addrow]').addEventListener('click', () => {
+                d.rows.push(d.columns.map(() => ''));
+                persist(true);
+              });
+              bodyEl.querySelector('[data-t-addcol]').addEventListener('click', () => {
+                d.columns.push(`Col ${d.columns.length + 1}`);
+                d.rows.forEach((r) => r.push(''));
+                persist(true);
+              });
+              bodyEl.querySelectorAll('[data-t-col]').forEach((inp) => {
+                inp.addEventListener('change', () => {
+                  d.columns[Number(inp.dataset.tCol)] = inp.value;
+                  persist();
+                });
+              });
+              bodyEl.querySelectorAll('[data-t-delcol]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                  const ci = Number(btn.dataset.tDelcol);
+                  d.columns.splice(ci, 1);
+                  d.rows.forEach((r) => r.splice(ci, 1));
+                  persist(true);
+                });
+              });
+              bodyEl.querySelectorAll('[data-t-cell]').forEach((inp) => {
+                inp.addEventListener('change', () => {
+                  const [ri, ci] = inp.dataset.tCell.split(':').map(Number);
+                  d.rows[ri][ci] = inp.value;
+                  persist();
+                });
+              });
+              bodyEl.querySelectorAll('[data-t-delrow]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                  d.rows.splice(Number(btn.dataset.tDelrow), 1);
+                  persist(true);
+                });
+              });
+            },
+          },
+        },
+      };
+
+      /* -----------------------------------------------------------------------
+       * 6. Components — Toasts, Modals (Prompt / Confirm / Profile / Add Module)
+       * --------------------------------------------------------------------- */
+      const Components = {
+        toast(message, tone = 'gold') {
+          const container = document.getElementById('toastContainer');
+          const el = document.createElement('div');
+          const colors = {
+            gold: 'border-gold/50 text-gold',
+            win: 'border-win/50 text-win',
+            loss: 'border-loss/50 text-loss',
+          };
+          el.className = `pointer-events-auto rounded border bg-panel px-4 py-2.5 font-mono text-xs shadow-xl transition-all duration-200 ${colors[tone] || colors.gold}`;
+          el.textContent = message;
+          container.appendChild(el);
+          setTimeout(() => {
+            el.style.opacity = '0';
+            setTimeout(() => el.remove(), 200);
+          }, 2600);
+        },
+
+        openModal(id) {
+          const m = document.getElementById(id);
+          if (!m) return;
+          m.classList.remove('hidden');
+          m.classList.add('flex');
+        },
+
+        closeModal(id) {
+          const m = document.getElementById(id);
+          if (!m) return;
+          m.classList.add('hidden');
+          m.classList.remove('flex');
+        },
+
+        prompt(title, initialValue, onConfirm) {
+          document.getElementById('promptModalTitle').textContent = `// ${title}`;
+          const input = document.getElementById('promptModalInput');
+          input.value = initialValue || '';
+          const form = document.getElementById('promptModalForm');
+          const handler = (e) => {
+            e.preventDefault();
+            const val = input.value.trim();
+            if (val) onConfirm(val);
+            this.closeModal('promptModal');
+            form.removeEventListener('submit', handler);
+          };
+          form.onsubmit = handler;
+          this.openModal('promptModal');
+          setTimeout(() => {
+            input.focus();
+            input.select();
+          }, 30);
+        },
+
+        confirm(title, message, onOk) {
+          document.getElementById('confirmModalTitle').textContent = `// ${title}`;
+          document.getElementById('confirmModalMessage').textContent = message;
+          const okBtn = document.getElementById('confirmModalOkBtn');
+          okBtn.onclick = () => {
+            onOk();
+            this.closeModal('confirmModal');
+          };
+          this.openModal('confirmModal');
+        },
+
+        renderModulePicker() {
+          const grid = document.getElementById('modulePickerGrid');
+          grid.innerHTML = '';
+          Object.entries(ModuleRegistry.definitions).forEach(([type, def]) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className =
+              'flex flex-col items-start rounded border border-borderhud bg-obsidian p-3.5 text-left transition-all hover:border-gold/60 hover:bg-charcoal';
+            btn.innerHTML = `
+              <div class="mb-1 flex w-full items-center justify-between">
+                <span class="font-mono text-xs font-semibold text-hudtext">${AppConfig.escapeHtml(def.label)}</span>
+                <span class="rounded border border-borderhud px-1.5 py-0.5 font-mono text-[9px] text-gold">${def.defaultSpan}/4 cols</span>
+              </div>
+              <p class="text-[11px] leading-relaxed text-hudmuted">${AppConfig.escapeHtml(def.desc)}</p>
+            `;
+            btn.addEventListener('click', () => {
+              DashboardLayout.addModule(type);
+              this.closeModal('addModuleModal');
+            });
+            grid.appendChild(btn);
+          });
+        },
+      };
+
+      /* -----------------------------------------------------------------------
+       * 7. DashboardLayout — Tabs, Grid Rendering, Drag-and-Drop & Actions
+       * --------------------------------------------------------------------- */
+      const DashboardLayout = {
+        draggedModuleId: null,
+
+        getActiveTab() {
+          const state = StorageEngine.state;
+          let tab = state.tabs.find((t) => t.id === state.ui.activeTabId);
+          if (!tab && state.tabs.length > 0) {
+            tab = state.tabs[0];
+            state.ui.activeTabId = tab.id;
+          }
+          return tab;
+        },
+
+        renderAll() {
+          this.renderHeader();
+          this.renderTabs();
+          this.renderModules();
+          FileIO.updateLinkedFileUI();
+        },
+
+        renderHeader() {
+          const { profile, ui } = StorageEngine.state;
+          document.getElementById('profileCallsign').textContent = profile.callsign || 'EGO';
+          document.getElementById('profileSubtitle').textContent = profile.subtitle || 'ROAD TO PRO';
+          const badge = document.getElementById('profileTargetBadge');
+          if (profile.target) {
+            badge.textContent = profile.target;
+            badge.classList.remove('hidden');
+          } else {
+            badge.classList.add('hidden');
+          }
+
+          const editBtn = document.getElementById('toggleEditModeBtn');
+          const editLabel = document.getElementById('editModeLabel');
+          const banner = document.getElementById('editModeBanner');
+
+          if (ui.editMode) {
+            editBtn.classList.add('border-gold', 'bg-gold/15', 'text-gold');
+            editBtn.classList.remove('border-borderhud', 'bg-panel', 'text-hudmuted');
+            editLabel.textContent = 'Edit Layout';
+            banner.classList.remove('hidden');
+            banner.classList.add('flex');
+          } else {
+            editBtn.classList.remove('border-gold', 'bg-gold/15', 'text-gold');
+            editBtn.classList.add('border-borderhud', 'bg-panel', 'text-hudmuted');
+            editLabel.textContent = 'View Mode';
+            banner.classList.add('hidden');
+            banner.classList.remove('flex');
+          }
+        },
+
+        renderTabs() {
+          const container = document.getElementById('tabsContainer');
+          const state = StorageEngine.state;
+          const activeTab = this.getActiveTab();
+          container.innerHTML = '';
+
+          state.tabs.forEach((tab) => {
+            const isActive = activeTab && tab.id === activeTab.id;
+            const wrap = document.createElement('div');
+            wrap.className = `group inline-flex items-center gap-1 rounded border px-3 py-1 font-mono text-xs transition-colors ${
+              isActive
+                ? 'border-gold/50 bg-gold/10 text-gold'
+                : 'border-transparent text-hudmuted hover:bg-panel hover:text-hudtext'
+            }`;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = tab.name;
+            btn.addEventListener('click', () => {
+              state.ui.activeTabId = tab.id;
+              StorageEngine.save(true);
+            });
+            wrap.appendChild(btn);
+
+            if (state.ui.editMode) {
+              const ren = document.createElement('button');
+              ren.type = 'button';
+              ren.textContent = '✎';
+              ren.title = 'Rename tab';
+              ren.className = 'ml-1 text-[10px] opacity-60 hover:text-gold hover:opacity-100';
+              ren.addEventListener('click', (e) => {
+                e.stopPropagation();
+                Components.prompt('Rename Tab', tab.name, (val) => {
+                  tab.name = val;
+                  StorageEngine.save(true);
+                });
+              });
+              wrap.appendChild(ren);
+
+              if (state.tabs.length > 1) {
+                const del = document.createElement('button');
+                del.type = 'button';
+                del.textContent = '×';
+                del.title = 'Delete tab';
+                del.className = 'text-[11px] opacity-60 hover:text-loss hover:opacity-100';
+                del.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  Components.confirm('Delete Tab', `Remove "${tab.name}" and all modules inside it?`, () => {
+                    state.modules = state.modules.filter((m) => m.tabId !== tab.id);
+                    state.tabs = state.tabs.filter((t) => t.id !== tab.id);
+                    if (state.ui.activeTabId === tab.id) {
+                      state.ui.activeTabId = state.tabs[0]?.id || '';
+                    }
+                    StorageEngine.save(true);
+                  });
+                });
+                wrap.appendChild(del);
+              }
+            }
+
+            container.appendChild(wrap);
+          });
+        },
+
+        getSpanClasses(span) {
+          if (span >= 4) return 'md:col-span-2 lg:col-span-4';
+          if (span === 3) return 'md:col-span-2 lg:col-span-3';
+          if (span === 2) return 'md:col-span-2 lg:col-span-2';
+          return 'md:col-span-1 lg:col-span-1';
+        },
+
+        renderModules() {
+          const grid = document.getElementById('modulesGrid');
+          const state = StorageEngine.state;
+          const activeTab = this.getActiveTab();
+          grid.innerHTML = '';
+
+          if (!activeTab) return;
+
+          const tabModules = state.modules.filter((m) => m.tabId === activeTab.id);
+
+          if (tabModules.length === 0) {
+            grid.innerHTML = `
+              <div class="col-span-full rounded border border-dashed border-borderhud bg-charcoal/50 py-16 text-center">
+                <p class="font-mono text-xs text-hudmuted mb-3">No modules on "${AppConfig.escapeHtml(activeTab.name)}" yet.</p>
+                <button id="emptyAddModBtn" class="rounded border border-gold/50 bg-gold/10 px-4 py-2 font-mono text-xs font-semibold text-gold hover:bg-gold hover:text-obsidian transition-colors">
+                  + Add Your First Module
+                </button>
+              </div>
+            `;
+            document.getElementById('emptyAddModBtn')?.addEventListener('click', () => {
+              document.getElementById('addModuleTabName').textContent = activeTab.name;
+              Components.renderModulePicker();
+              Components.openModal('addModuleModal');
+            });
+            return;
+          }
+
+          tabModules.forEach((mod, indexInTab) => {
+            const def = ModuleRegistry.definitions[mod.type];
+            if (!def) return;
+
+            const card = document.createElement('section');
+            card.dataset.moduleId = mod.id;
+            card.draggable = !!state.ui.editMode;
+            card.className = `${this.getSpanClasses(mod.span)} rounded border border-borderhud bg-panel transition-all hover:border-borderhover ${
+              state.ui.editMode ? 'ring-1 ring-borderhud/60' : ''
+            }`;
+
+            // Header
+            const header = document.createElement('div');
+            header.className = `flex items-center justify-between gap-2 border-b border-borderhud/80 px-4 py-2.5 ${
+              state.ui.editMode ? 'cursor-grab active:cursor-grabbing bg-charcoal/60' : ''
+            }`;
+            header.innerHTML = `
+              <div class="flex items-center gap-2 min-w-0">
+                ${state.ui.editMode ? `<span class="font-mono text-xs text-hudmuted select-none" title="Drag to reorder">⋮⋮</span>` : ''}
+                <h3 class="truncate font-mono text-[11px] font-semibold uppercase tracking-wider text-hudtext" data-mod-title>${AppConfig.escapeHtml(mod.title)}</h3>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${
+                  state.ui.editMode
+                    ? `
+                    <button type="button" data-act="left" class="rounded px-1.5 py-0.5 font-mono text-[10px] text-hudmuted hover:bg-obsidian hover:text-hudtext" title="Move Earlier">←</button>
+                    <button type="button" data-act="right" class="rounded px-1.5 py-0.5 font-mono text-[10px] text-hudmuted hover:bg-obsidian hover:text-hudtext" title="Move Later">→</button>
+                    <button type="button" data-act="span" class="rounded border border-borderhud px-1.5 py-0.5 font-mono text-[10px] text-gold hover:border-gold" title="Cycle Column Width">${mod.span}/4</button>
+                    <button type="button" data-act="rename" class="rounded px-1.5 py-0.5 font-mono text-[10px] text-hudmuted hover:bg-obsidian hover:text-gold" title="Rename">✎</button>
+                    <button type="button" data-act="dup" class="rounded px-1.5 py-0.5 font-mono text-[10px] text-hudmuted hover:bg-obsidian hover:text-hudtext" title="Duplicate">⧉</button>
+                    <button type="button" data-act="del" class="rounded px-1.5 py-0.5 font-mono text-[10px] text-hudmuted hover:bg-loss/15 hover:text-loss" title="Delete">✕</button>
+                  `
+                    : ''
+                }
+                <button type="button" data-act="collapse" class="rounded px-1.5 py-0.5 font-mono text-[10px] text-hudmuted hover:text-hudtext" title="${mod.collapsed ? 'Expand' : 'Collapse'}">
+                  ${mod.collapsed ? '+' : '−'}
+                </button>
+              </div>
+            `;
+
+            // Body
+            const body = document.createElement('div');
+            body.className = mod.collapsed ? 'hidden' : 'p-4';
+
+            card.appendChild(header);
+            card.appendChild(body);
+            grid.appendChild(card);
+
+            // Render widget content
+            if (!mod.collapsed) {
+              def.render(mod, body, (reRender = false) => StorageEngine.save(reRender));
+            }
+
+            // Header Action Buttons
+            header.querySelector('[data-act="collapse"]')?.addEventListener('click', () => {
+              mod.collapsed = !mod.collapsed;
+              StorageEngine.save(true);
+            });
+
+            if (state.ui.editMode) {
+              header.querySelector('[data-act="left"]')?.addEventListener('click', () => this.moveModule(mod.id, -1, tabModules, indexInTab));
+              header.querySelector('[data-act="right"]')?.addEventListener('click', () => this.moveModule(mod.id, 1, tabModules, indexInTab));
+              header.querySelector('[data-act="span"]')?.addEventListener('click', () => {
+                const idx = AppConfig.SPAN_OPTIONS.indexOf(mod.span);
+                mod.span = AppConfig.SPAN_OPTIONS[(idx + 1) % AppConfig.SPAN_OPTIONS.length];
+                StorageEngine.save(true);
+              });
+              header.querySelector('[data-act="rename"]')?.addEventListener('click', () => {
+                Components.prompt('Rename Module', mod.title, (val) => {
+                  mod.title = val;
+                  StorageEngine.save(true);
+                });
+              });
+              header.querySelector('[data-act="dup"]')?.addEventListener('click', () => {
+                const copy = JSON.parse(JSON.stringify(mod));
+                copy.id = AppConfig.uid('mod');
+                copy.title = `${mod.title} (Copy)`;
+                const globalIdx = state.modules.findIndex((m) => m.id === mod.id);
+                state.modules.splice(globalIdx + 1, 0, copy);
+                StorageEngine.save(true);
+              });
+              header.querySelector('[data-act="del"]')?.addEventListener('click', () => {
+                Components.confirm('Delete Module', `Remove "${mod.title}"?`, () => {
+                  state.modules = state.modules.filter((m) => m.id !== mod.id);
+                  StorageEngine.save(true);
+                });
+              });
+
+              // Drag and Drop reordering
+              card.addEventListener('dragstart', (e) => {
+                this.draggedModuleId = mod.id;
+                card.classList.add('module-dragging');
+                e.dataTransfer.effectAllowed = 'move';
+              });
+              card.addEventListener('dragend', () => {
+                card.classList.remove('module-dragging');
+                document.querySelectorAll('.module-drag-over').forEach((el) => el.classList.remove('module-drag-over'));
+                this.draggedModuleId = null;
+              });
+              card.addEventListener('dragover', (e) => {
+                if (!this.draggedModuleId || this.draggedModuleId === mod.id) return;
+                e.preventDefault();
+                card.classList.add('module-drag-over');
+              });
+              card.addEventListener('dragleave', () => {
+                card.classList.remove('module-drag-over');
+              });
+              card.addEventListener('drop', (e) => {
+                e.preventDefault();
+                card.classList.remove('module-drag-over');
+                if (!this.draggedModuleId || this.draggedModuleId === mod.id) return;
+                const fromIdx = state.modules.findIndex((m) => m.id === this.draggedModuleId);
+                const toIdx = state.modules.findIndex((m) => m.id === mod.id);
+                if (fromIdx > -1 && toIdx > -1) {
+                  const [moved] = state.modules.splice(fromIdx, 1);
+                  state.modules.splice(toIdx, 0, moved);
+                  StorageEngine.save(true);
+                }
+              });
+            }
+          });
+        },
+
+        moveModule(modId, dir, tabModules, indexInTab) {
+          const targetIdx = indexInTab + dir;
+          if (targetIdx < 0 || targetIdx >= tabModules.length) return;
+          const otherId = tabModules[targetIdx].id;
+          const mods = StorageEngine.state.modules;
+          const a = mods.findIndex((m) => m.id === modId);
+          const b = mods.findIndex((m) => m.id === otherId);
+          if (a > -1 && b > -1) {
+            [mods[a], mods[b]] = [mods[b], mods[a]];
+            StorageEngine.save(true);
+          }
+        },
+
+        addModule(type) {
+          const def = ModuleRegistry.definitions[type];
+          const activeTab = this.getActiveTab();
+          if (!def || !activeTab) return;
+          StorageEngine.state.modules.push({
+            id: AppConfig.uid('mod'),
+            tabId: activeTab.id,
+            type,
+            title: def.label,
+            span: def.defaultSpan,
+            collapsed: false,
+            data: def.createData(),
+          });
+          StorageEngine.save(true);
+          Components.toast(`Added "${def.label}"`, 'gold');
+        },
+      };
+
+      /* -----------------------------------------------------------------------
+       * BOOTSTRAP & GLOBAL EVENT WIRING
+       * --------------------------------------------------------------------- */
+      function init() {
+        StorageEngine.load();
+        EventBus.on('state:changed', () => DashboardLayout.renderAll());
+        DashboardLayout.renderAll();
+
+        // Modal close buttons
+        document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+          btn.addEventListener('click', () => Components.closeModal(btn.dataset.closeModal));
+        });
+
+        // Edit Mode Toggle
+        const toggleEdit = () => {
+          StorageEngine.state.ui.editMode = !StorageEngine.state.ui.editMode;
+          StorageEngine.save(true);
+        };
+        document.getElementById('toggleEditModeBtn').addEventListener('click', toggleEdit);
+        document.getElementById('exitEditModeBannerBtn').addEventListener('click', toggleEdit);
+
+        // Add Module Button
+        document.getElementById('openAddModuleBtn').addEventListener('click', () => {
+          const tab = DashboardLayout.getActiveTab();
+          document.getElementById('addModuleTabName').textContent = tab ? tab.name : 'Tab';
+          Components.renderModulePicker();
+          Components.openModal('addModuleModal');
+        });
+
+        // Add Tab Button
+        document.getElementById('addTabBtn').addEventListener('click', () => {
+          Components.prompt('New Tab Name', 'New Tab', (name) => {
+            const newTab = { id: AppConfig.uid('tab'), name };
+            StorageEngine.state.tabs.push(newTab);
+            StorageEngine.state.ui.activeTabId = newTab.id;
+            StorageEngine.save(true);
+          });
+        });
+
+        // Edit Profile Modal
+        document.getElementById('editProfileBtn').addEventListener('click', () => {
+          const p = StorageEngine.state.profile;
+          document.getElementById('inputCallsign').value = p.callsign || '';
+          document.getElementById('inputSubtitle').value = p.subtitle || '';
+          document.getElementById('inputTarget').value = p.target || '';
+          Components.openModal('profileModal');
+        });
+        document.getElementById('profileForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          StorageEngine.state.profile = {
+            callsign: document.getElementById('inputCallsign').value.trim(),
+            subtitle: document.getElementById('inputSubtitle').value.trim(),
+            target: document.getElementById('inputTarget').value.trim(),
+          };
+          StorageEngine.save(true);
+          Components.closeModal('profileModal');
+        });
+
+        // Data / File Drawer
+        const drawerBackdrop = document.getElementById('dataDrawerBackdrop');
+        document.getElementById('openDataDrawerBtn').addEventListener('click', () => {
+          FileIO.updateLinkedFileUI();
+          drawerBackdrop.classList.remove('hidden');
+        });
+        document.getElementById('closeDataDrawerBtn').addEventListener('click', () => {
+          drawerBackdrop.classList.add('hidden');
+        });
+        drawerBackdrop.addEventListener('click', (e) => {
+          if (e.target === drawerBackdrop) drawerBackdrop.classList.add('hidden');
+        });
+
+        // File I/O Actions
+        document.getElementById('exportJsonBtn').addEventListener('click', () => FileIO.exportJson());
+        document.getElementById('exportHtmlSnapshotBtn').addEventListener('click', () => FileIO.exportStandaloneHtml());
+        document.getElementById('importJsonBtn').addEventListener('click', () => document.getElementById('jsonFileInput').click());
+        document.getElementById('jsonFileInput').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (file) FileIO.importJsonFile(file);
+          e.target.value = '';
+        });
+
+        // Direct Disk Save
+        document.getElementById('linkSaveFileBtn').addEventListener('click', () => FileIO.linkNewDiskFile());
+        document.getElementById('openDiskFileBtn').addEventListener('click', () => FileIO.openDiskFile());
+        document.getElementById('quickSaveBtn').addEventListener('click', () => FileIO.quickSaveToDisk());
+
+        // Reset / Clear
+        document.getElementById('resetDefaultsBtn').addEventListener('click', () => {
+          Components.confirm('Reset to Defaults', 'Restore the starter MW4 EGO layout? Your current unsaved data will be replaced.', () => {
+            StorageEngine.resetToDefault();
+            drawerBackdrop.classList.add('hidden');
+            Components.toast('Reset to default MW4 layout.', 'gold');
+          });
+        });
+        document.getElementById('clearAllDataBtn').addEventListener('click', () => {
+          Components.confirm('Clear All Data', 'Wipe all tabs and modules to start from a completely blank canvas?', () => {
+            StorageEngine.clearAll();
+            drawerBackdrop.classList.add('hidden');
+            Components.toast('Canvas cleared.', 'gold');
+          });
+        });
+
+        // Drag-and-drop JSON restore onto the top header
+        const header = document.getElementById('topHeader');
+        header.addEventListener('dragover', (e) => {
+          if (e.dataTransfer?.types?.includes('Files')) {
+            e.preventDefault();
+            header.classList.add('header-drop-active');
+          }
+        });
+        header.addEventListener('dragleave', () => header.classList.remove('header-drop-active'));
+        header.addEventListener('drop', (e) => {
+          if (e.dataTransfer?.files?.length) {
+            e.preventDefault();
+            header.classList.remove('header-drop-active');
+            const file = e.dataTransfer.files[0];
+            if (file.name.endsWith('.json')) FileIO.importJsonFile(file);
+            else Components.toast('Drop a .json backup file to restore.', 'loss');
+          }
+        });
+
+        // Ctrl+S / Cmd+S shortcut for Quick Save
+        document.addEventListener('keydown', (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+            e.preventDefault();
+            FileIO.quickSaveToDisk();
+          }
+        });
+
+        // Cross-Platform PWA Support (Android, Windows 11, Linux)
+        let deferredInstallPrompt = null;
+        const installBtn = document.getElementById('installPwaBtn');
+
+        // Inline manifest fallback when running directly as a single file
+        const pwaManifestObj = {
+          name: 'EGO // Road to Pro — MW4 Tracker',
+          short_name: 'EGO Tracker',
+          description: 'Minimalist Modern Warfare 4 competitive Call of Duty progression tracker.',
+          start_url: './index.html',
+          display: 'standalone',
+          background_color: '#0a0b0d',
+          theme_color: '#d4af37',
+          orientation: 'any',
+          icons: [
+            {
+              src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#0a0b0d"/><rect x="32" y="32" width="448" height="448" rx="76" fill="none" stroke="#d4af37" stroke-width="18"/><text x="256" y="315" text-anchor="middle" font-family="monospace" font-size="220" font-weight="700" fill="#d4af37">E</text></svg>'),
+              sizes: '512x512',
+              type: 'image/svg+xml',
+              purpose: 'any maskable',
+            },
+          ],
+        };
+
+        const pwaSwCode = `const CACHE_NAME = 'ego-mw4-tracker-v1';
+const ASSETS = ['./', './index.html', './manifest.json'];
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).catch(() => {}));
+  self.skipWaiting();
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))));
+  self.clients.claim();
+});
+self.addEventListener('fetch', (e) => {
+  e.respondWith(caches.match(e.request).then((res) => res || fetch(e.request).catch(() => caches.match('./index.html'))));
+});`;
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          if (installBtn) {
+            installBtn.classList.remove('hidden');
+            installBtn.classList.add('flex');
+          }
+        });
+
+        installBtn?.addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          installBtn.classList.add('hidden');
+          installBtn.classList.remove('flex');
+        });
+
+        document.getElementById('downloadManifestBtn')?.addEventListener('click', () => {
+          FileIO.downloadBlob(JSON.stringify(pwaManifestObj, null, 2), 'manifest.json', 'application/manifest+json');
+          Components.toast('Downloaded manifest.json', 'gold');
+        });
+
+        document.getElementById('downloadSwBtn')?.addEventListener('click', () => {
+          FileIO.downloadBlob(pwaSwCode, 'sw.js', 'text/javascript');
+          Components.toast('Downloaded sw.js', 'gold');
+        });
+
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
